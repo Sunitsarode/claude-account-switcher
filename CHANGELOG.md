@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fix: the status bar could show "Claude: Custom folder" while the main account was in use. This happened when VS Code lost the account list setting, for example after another copy of the extension was uninstalled without reloading the window. The extension now falls back to the three default accounts, and shows "Default (~/.claude)" rather than "Custom folder" when no account folder is set.
+
 ## 1.1.0
 
 - New **Claude Accounts** panel in the activity bar: accounts, and the three steps to move work to another account.

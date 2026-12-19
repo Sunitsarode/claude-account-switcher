@@ -79,9 +79,28 @@ function ago(ms, now = Date.now()) {
 
 const cfg = () => vscode.workspace.getConfiguration('claudeAccountSwitcher');
 
+// Same as the setting's default in package.json. Used when the setting can't be
+// read, e.g. VS Code dropped its registration after another copy of this
+// extension was uninstalled without a window reload.
+const DEFAULT_ACCOUNTS = [
+  { name: 'Account 1', configDir: '' },
+  { name: 'Account 2', configDir: '~/.claude-account2' },
+  { name: 'Account 3', configDir: '~/.claude-account3' },
+];
+
+function accountList(setting) {
+  const list = Array.isArray(setting) ? setting.filter((a) => a && a.name) : [];
+  return list.length ? list : DEFAULT_ACCOUNTS;
+}
+
 function getAccounts() {
-  const list = cfg().get('accounts');
-  return Array.isArray(list) ? list.filter((a) => a && a.name) : [];
+  return accountList(cfg().get('accounts'));
+}
+
+// Status bar label: the account's name, or what the folder setting says.
+function accountLabel(account, envList) {
+  if (account) return account.name;
+  return currentDir(envList) ? 'Custom folder' : 'Default (~/.claude)';
 }
 
 function getUserEnvList() {
@@ -326,7 +345,7 @@ function activate(context) {
 
   const refresh = () => {
     const account = activeAccount();
-    item.text = `$(account) Claude: ${account ? account.name : 'Custom folder'}`;
+    item.text = `$(account) Claude: ${accountLabel(account, getUserEnvList())}`;
     item.tooltip = account
       ? `Claude Code account: ${account.name}\nFolder: ${describe(account)}\nClick to switch`
       : `CLAUDE_CONFIG_DIR is set to a folder not in your account list:\n${currentDir(getUserEnvList())}\nClick to switch`;
@@ -389,5 +408,5 @@ function deactivate() {}
 module.exports = {
   activate,
   deactivate,
-  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, ago },
+  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, ago, accountList, accountLabel, DEFAULT_ACCOUNTS },
 };

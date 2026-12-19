@@ -53,6 +53,20 @@ check('ago', () => {
   assert.strictEqual(t.ago(now - 2 * 86400000, now), 'updated 2 d ago');
 });
 
+check('missing or empty account setting falls back to the 3 defaults', () => {
+  for (const v of [undefined, null, [], [{}], 'x']) assert.strictEqual(t.accountList(v), t.DEFAULT_ACCOUNTS);
+  assert.deepStrictEqual(t.accountList([{ name: 'Work', configDir: '' }]), [{ name: 'Work', configDir: '' }]);
+});
+check('with the default list, no folder set means Account 1', () =>
+  assert.strictEqual(t.findAccount(t.accountList(undefined), [], home).name, 'Account 1'));
+check('label: no folder set and no match says Default, never Custom folder', () => {
+  assert.strictEqual(t.accountLabel(undefined, []), 'Default (~/.claude)');
+  assert.strictEqual(t.accountLabel(undefined, [{ name: 'CLAUDE_CONFIG_DIR', value: '/x' }]), 'Custom folder');
+  assert.strictEqual(t.accountLabel({ name: 'Account 2' }, []), 'Account 2');
+});
+check('package.json default matches the built-in default', () =>
+  assert.deepStrictEqual(require('../package.json').contributes.configuration.properties['claudeAccountSwitcher.accounts'].default, t.DEFAULT_ACCOUNTS));
+
 // ---------- skills ----------
 const os = require('os');
 const fsx = require('fs');

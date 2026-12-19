@@ -2,7 +2,7 @@
   "name": "shreem-claude-accounts-handoff",
   "displayName": "Shreem Accounts & Handoff for Claude Code",
   "description": "Keep several Claude Code accounts (for example personal and work) signed in, switch between them from the status bar, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "publisher": "shreem",
   "license": "MIT",
   "repository": {
