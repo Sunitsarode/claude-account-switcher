@@ -44,4 +44,48 @@ check('back to Account 1 removes the variable and keeps the rest', () =>
   assert.deepStrictEqual(t.withAccount([{ name: 'CLAUDE_CONFIG_DIR', value: dir2 }, other], accounts[0], home), [other]));
 check('handles a missing setting', () => assert.deepStrictEqual(t.withAccount(undefined, accounts[0], home), []));
 
+check('realDir of Account 1 is ~/.claude', () => assert.strictEqual(t.realDir(accounts[0], home), path.join(home, '.claude')));
+check('ago', () => {
+  const now = 10 * 86400000;
+  assert.strictEqual(t.ago(now - 20000, now), 'updated just now');
+  assert.strictEqual(t.ago(now - 5 * 60000, now), 'updated 5 min ago');
+  assert.strictEqual(t.ago(now - 3 * 3600000, now), 'updated 3 h ago');
+  assert.strictEqual(t.ago(now - 2 * 86400000, now), 'updated 2 d ago');
+});
+
+// ---------- skills ----------
+const os = require('os');
+const fsx = require('fs');
+const { ensureSkills, SKILLS, MARKER } = require('../skills.js');
+const tmp = fsx.mkdtempSync(path.join(os.tmpdir(), 'cas-test-'));
+const file = (name) => path.join(tmp, 'skills', name, 'SKILL.md');
+try {
+  check('skill names are handoff and handoff-continue', () => assert.deepStrictEqual(Object.keys(SKILLS), ['handoff', 'handoff-continue']));
+  check('skills have the right name and are not started by Claude on its own', () => {
+    for (const [name, text] of Object.entries(SKILLS)) {
+      assert.ok(text.startsWith('---\nname: ' + name + '\n'), name);
+      assert.ok(text.includes('disable-model-invocation: true'), name);
+      assert.ok(text.includes(MARKER), name);
+    }
+  });
+  check('first run creates both', () => assert.deepStrictEqual(ensureSkills(tmp).created, ['handoff', 'handoff-continue']));
+  check('second run changes nothing', () => {
+    const r = ensureSkills(tmp);
+    assert.deepStrictEqual([r.created, r.updated, r.kept], [[], [], ['handoff', 'handoff-continue']]);
+  });
+  check('an outdated managed file is updated', () => {
+    fsx.writeFileSync(file('handoff'), MARKER + '\nold text');
+    assert.deepStrictEqual(ensureSkills(tmp).updated, ['handoff']);
+    assert.strictEqual(fsx.readFileSync(file('handoff'), 'utf8'), SKILLS.handoff);
+  });
+  check("the user's own file (no marker) is never replaced", () => {
+    fsx.writeFileSync(file('handoff-continue'), 'my own version');
+    const r = ensureSkills(tmp);
+    assert.ok(r.kept.includes('handoff-continue') && !r.updated.includes('handoff-continue'));
+    assert.strictEqual(fsx.readFileSync(file('handoff-continue'), 'utf8'), 'my own version');
+  });
+} finally {
+  fsx.rmSync(tmp, { recursive: true, force: true });
+}
+
 console.log(`\n${n} tests passed`);

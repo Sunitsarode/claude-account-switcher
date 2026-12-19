@@ -1,8 +1,8 @@
 {
   "name": "claude-account-switcher",
   "displayName": "Account Switcher for Claude Code",
-  "description": "Keep several Claude Code accounts (for example personal and work) signed in and switch between them from the status bar. Not affiliated with Anthropic.",
-  "version": "1.0.0",
+  "description": "Keep several Claude Code accounts (for example personal and work) signed in, switch between them from the status bar, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
+  "version": "1.1.0",
   "publisher": "shreem-softech",
   "license": "MIT",
   "repository": {
@@ -25,7 +25,7 @@
     "claude code",
     "account",
     "switch account",
-    "profile"
+    "handoff"
   ],
   "main": "./extension.js",
   "activationEvents": [
@@ -44,6 +44,41 @@
       {
         "command": "claudeAccountSwitcher.switch",
         "title": "Switch Account",
+        "category": "Claude Accounts",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "claudeAccountSwitcher.writeHandoff",
+        "title": "Write Handoff (/handoff)",
+        "category": "Claude Accounts",
+        "icon": "$(save)"
+      },
+      {
+        "command": "claudeAccountSwitcher.continue",
+        "title": "Continue in New Chat (/handoff-continue)",
+        "category": "Claude Accounts",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "claudeAccountSwitcher.openHandoff",
+        "title": "Open SESSION_HANDOFF.md",
+        "category": "Claude Accounts",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "claudeAccountSwitcher.help",
+        "title": "How It Works",
+        "category": "Claude Accounts",
+        "icon": "$(question)"
+      },
+      {
+        "command": "claudeAccountSwitcher.installCommands",
+        "title": "Install /handoff and /handoff-continue in All Accounts",
+        "category": "Claude Accounts"
+      },
+      {
+        "command": "claudeAccountSwitcher.switchTo",
+        "title": "Switch to Account",
         "category": "Claude Accounts"
       }
     ],
@@ -84,8 +119,67 @@
               "configDir": "~/.claude-account3"
             }
           ]
+        },
+        "claudeAccountSwitcher.installCommands": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Install the `/handoff` and `/handoff-continue` Claude Code commands into each account's folder (`skills/`), and keep them up to date. A command file you have edited yourself (marker line removed) is never replaced."
+        },
+        "claudeAccountSwitcher.askForHandoff": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Before switching, offer to write a handoff when `SESSION_HANDOFF.md` is missing or older than 30 minutes."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeAccounts",
+          "title": "Claude Accounts",
+          "icon": "media/accounts.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeAccounts": [
+        {
+          "id": "claudeAccounts.panel",
+          "name": "Accounts & Handoff"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "claudeAccountSwitcher.writeHandoff",
+          "when": "view == claudeAccounts.panel",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claudeAccountSwitcher.switch",
+          "when": "view == claudeAccounts.panel",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claudeAccountSwitcher.continue",
+          "when": "view == claudeAccounts.panel",
+          "group": "navigation@3"
+        },
+        {
+          "command": "claudeAccountSwitcher.help",
+          "when": "view == claudeAccounts.panel",
+          "group": "navigation@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "claudeAccountSwitcher.switchTo",
+          "when": "false"
+        }
+      ]
     }
   }
 }
