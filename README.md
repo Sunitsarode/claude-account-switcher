@@ -1,4 +1,4 @@
-# Account Switcher for Claude Code
+# Shreem Accounts & Handoff for Claude Code
 
 Keep several Claude Code accounts signed in, for example personal and work, and switch between them with one click in the VS Code status bar. Hand your work from one account to another with the `/handoff` and `/handoff-continue` commands it adds.
 
@@ -81,7 +81,7 @@ Switch back to Account 1 first, so no `CLAUDE_CONFIG_DIR` is left set, then unin
 npm test           # run the tests
 npm run icon       # redraw images/icon.png
 npm run package    # build the .vsix
-code --install-extension claude-account-switcher-1.1.0.vsix
+code --install-extension shreem-claude-accounts-handoff-1.1.0.vsix
 ```
 
 ## License

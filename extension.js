@@ -1,4 +1,4 @@
-// Account Switcher for Claude Code
+// Shreem Accounts & Handoff for Claude Code
 // Switches the official Claude Code extension between accounts by setting
 // CLAUDE_CONFIG_DIR in its `claudeCode.environmentVariables` user setting.
 // Each config folder keeps its own login, settings and session history.
@@ -303,7 +303,7 @@ function action(label, description, icon, command, tooltip) {
 // ---------- activation ----------
 
 function activate(context) {
-  const log = vscode.window.createOutputChannel('Account Switcher for Claude Code');
+  const log = vscode.window.createOutputChannel('Shreem Accounts & Handoff for Claude Code');
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   item.command = 'claudeAccountSwitcher.switch';
   item.name = 'Claude Account';
