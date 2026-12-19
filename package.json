@@ -3,7 +3,7 @@
   "displayName": "Account Switcher for Claude Code",
   "description": "Keep several Claude Code accounts (for example personal and work) signed in, switch between them from the status bar, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
   "version": "1.1.0",
-  "publisher": "shreemsoft",
+  "publisher": "shreem",
   "license": "MIT",
   "repository": {
     "type": "git",
