@@ -1,0 +1,91 @@
+{
+  "name": "claude-account-switcher",
+  "displayName": "Account Switcher for Claude Code",
+  "description": "Keep several Claude Code accounts (for example personal and work) signed in and switch between them from the status bar. Not affiliated with Anthropic.",
+  "version": "1.0.0",
+  "publisher": "shreem-softech",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sunitsarode/claude-account-switcher.git"
+  },
+  "homepage": "https://github.com/Sunitsarode/claude-account-switcher#readme",
+  "bugs": {
+    "url": "https://github.com/Sunitsarode/claude-account-switcher/issues"
+  },
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "account",
+    "switch account",
+    "profile"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "anthropic.claude-code"
+  ],
+  "scripts": {
+    "test": "node test/run.js",
+    "package": "npx --yes @vscode/vsce@latest package",
+    "icon": "node scripts/make-icon.js"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeAccountSwitcher.switch",
+        "title": "Switch Account",
+        "category": "Claude Accounts"
+      }
+    ],
+    "configuration": {
+      "title": "Account Switcher for Claude Code",
+      "properties": {
+        "claudeAccountSwitcher.accounts": {
+          "type": "array",
+          "scope": "application",
+          "markdownDescription": "Your Claude accounts. `name` is shown in the status bar. `configDir` is the account's Claude config folder; leave it empty for your main account, which uses the default `~/.claude`. `~` means your user folder.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name shown in the status bar, for example Personal or Work."
+              },
+              "configDir": {
+                "type": "string",
+                "description": "Config folder for this account. Empty means the default ~/.claude."
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "default": [
+            {
+              "name": "Account 1",
+              "configDir": ""
+            },
+            {
+              "name": "Account 2",
+              "configDir": "~/.claude-account2"
+            },
+            {
+              "name": "Account 3",
+              "configDir": "~/.claude-account3"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
