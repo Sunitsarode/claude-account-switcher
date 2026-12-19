@@ -4,3 +4,4 @@ scripts/**
 .git/**
 .gitignore
 node_modules/**
+.github/**

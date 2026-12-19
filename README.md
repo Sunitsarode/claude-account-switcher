@@ -84,6 +84,20 @@ npm run package    # build the .vsix
 code --install-extension shreem-claude-accounts-handoff-1.1.0.vsix
 ```
 
+## Release a new version
+
+Publishing is automatic from GitHub, with no stored token (Marketplace Trusted Publishing):
+
+1. Raise `"version"` in `package.json`, for example to `1.1.1`.
+2. Add a `## 1.1.1` section to `CHANGELOG.md`.
+3. Commit, then tag and push:
+   ```
+   git tag v1.1.1
+   git push origin main --tags
+   ```
+
+The **Publish** workflow runs the tests, checks the tag matches `package.json` and the changelog, publishes to the Marketplace, and creates a GitHub Release with the `.vsix` attached. To check the build without publishing, run the workflow by hand from the Actions tab with **publish** off.
+
 ## License
 
 MIT
