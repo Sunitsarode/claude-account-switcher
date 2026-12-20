@@ -53,19 +53,39 @@ check('ago', () => {
   assert.strictEqual(t.ago(now - 2 * 86400000, now), 'updated 2 d ago');
 });
 
-check('missing or empty account setting falls back to the 3 defaults', () => {
-  for (const v of [undefined, null, [], [{}], 'x']) assert.strictEqual(t.accountList(v), t.DEFAULT_ACCOUNTS);
-  assert.deepStrictEqual(t.accountList([{ name: 'Work', configDir: '' }]), [{ name: 'Work', configDir: '' }]);
+const defaults = [1, 2, 3, 4].map((i) => ({ name: `Account ${i}`, configDir: i === 1 ? '' : `~/.claude-account${i}` }));
+check('missing or empty account setting falls back to the 4 defaults', () => {
+  for (const v of [undefined, null, [], [{}], [{ displayName: '  ' }], 'x']) assert.deepStrictEqual(t.accountList(v), defaults);
+});
+check('displayName is the shown name; the older name still works', () => {
+  assert.deepStrictEqual(t.accountList([{ displayName: 'Work', configDir: '~/.w' }]), [{ name: 'Work', configDir: '~/.w' }]);
+  assert.deepStrictEqual(t.accountList([{ name: 'Old', configDir: '' }]), [{ name: 'Old', configDir: '' }]);
+  assert.deepStrictEqual(t.accountList([{ displayName: ' New ', name: 'Old' }]), [{ name: 'New', configDir: '' }]);
 });
 check('with the default list, no folder set means Account 1', () =>
   assert.strictEqual(t.findAccount(t.accountList(undefined), [], home).name, 'Account 1'));
 check('label: no folder set and no match says Default, never Custom folder', () => {
-  assert.strictEqual(t.accountLabel(undefined, []), 'Default (~/.claude)');
-  assert.strictEqual(t.accountLabel(undefined, [{ name: 'CLAUDE_CONFIG_DIR', value: '/x' }]), 'Custom folder');
-  assert.strictEqual(t.accountLabel({ name: 'Account 2' }, []), 'Account 2');
+  assert.strictEqual(t.accountLabel(undefined, ''), 'Default (~/.claude)');
+  assert.strictEqual(t.accountLabel(undefined, '/x'), 'Custom folder');
+  assert.strictEqual(t.accountLabel({ name: 'Account 2' }, ''), 'Account 2');
 });
+
+check("a window keeps its own account", () =>
+  assert.strictEqual(t.startDir({ own: '', last: dir2, pinned: dir2 }, home), ''));
+check('a new window takes over a folder set for all windows', () =>
+  assert.strictEqual(t.startDir({ own: undefined, last: '', pinned: '~/.claude-account2' }, home), dir2));
+check('a new window starts with the account picked last', () =>
+  assert.strictEqual(t.startDir({ own: undefined, last: dir2, pinned: '' }, home), dir2));
+check('first window ever uses the default', () => assert.strictEqual(t.startDir({}, home), ''));
+check('~/.claude set for all windows means the default', () =>
+  assert.strictEqual(t.startDir({ pinned: path.join(home, '.claude') }, home), ''));
 check('package.json default matches the built-in default', () =>
   assert.deepStrictEqual(require('../package.json').contributes.configuration.properties['claudeAccountSwitcher.accounts'].default, t.DEFAULT_ACCOUNTS));
+check('it does not depend on Claude Code (a dependency would start first, before the window account is set)', () => {
+  const p = require('../package.json');
+  assert.strictEqual(p.extensionDependencies, undefined);
+  assert.deepStrictEqual(p.activationEvents, ['*']);
+});
 
 // ---------- skills ----------
 const os = require('os');

@@ -1,8 +1,8 @@
 # Shreem Accounts & Handoff for Claude Code
 
-Keep several Claude Code accounts signed in, for example personal and work, and switch between them with one click in the VS Code status bar. Hand your work from one account to another with the `/handoff` and `/handoff-continue` commands it adds.
+Keep several Claude Code accounts signed in (four by default), for example personal and work, and switch between them with one click in the VS Code status bar. Each VS Code window can use a different account at the same time. Hand your work from one account to another with the `/handoff` and `/handoff-continue` commands it adds.
 
-> **Not affiliated with Anthropic.** This is an independent extension. "Claude" and "Claude Code" are trademarks of Anthropic. It works alongside the official [Claude Code extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), which it needs.
+> **Not affiliated with Anthropic.** This is an independent extension. "Claude" and "Claude Code" are trademarks of Anthropic. It works alongside the official [Claude Code extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), which you need to install too.
 
 ## How it works
 
@@ -14,7 +14,19 @@ It uses Claude Code's documented [`CLAUDE_CONFIG_DIR`](https://code.claude.com/d
 2. Pick an account.
 3. Open a new Claude Code session. The first time you use an account, Claude Code asks you to sign in.
 
-The switch applies to **new** sessions. Sessions that are already open keep their account. If the Claude panel still shows the old account, click **Reload Window** in the message. Reloading stops any running Claude session, including a Remote Control session.
+The switch applies to **new** sessions. Sessions that are already open keep their account. If the Claude panel still shows the old account, click **Reload Window** in the message. Reloading stops any running Claude session in that window, including a Remote Control session.
+
+## A different account in each window
+
+Each VS Code window keeps its own account. For example, open two windows, pick **Account 1** in the first and **Account 2** in the second: both run at the same time, each with its own login and usage limit.
+
+- A window remembers its account, also after a reload or restart.
+- A new window starts with the account you picked last, in any window.
+- `claude` in a terminal opened in that window uses the same account.
+
+How: VS Code runs each window's extensions in a separate process. The extension sets `CLAUDE_CONFIG_DIR` in that process when the window opens, before Claude Code starts in it, and Claude Code passes it on to the sessions it starts. For this to work, the `claudeCode.environmentVariables` user setting must not set `CLAUDE_CONFIG_DIR`, as that would apply to every window; the extension removes it there.
+
+To use one account in all windows instead, as in version 1.1, turn off `claudeAccountSwitcher.eachWindowOwnAccount`.
 
 ## Move work to another account
 
@@ -43,21 +55,28 @@ You can type `/handoff` and `/handoff-continue` yourself too, in the VS Code pan
 | Account 1 | `~/.claude` (the default: your existing history, memory and settings) |
 | Account 2 | `~/.claude-account2` |
 | Account 3 | `~/.claude-account3` |
+| Account 4 | `~/.claude-account4` |
 
-To rename accounts or add more, edit `claudeAccountSwitcher.accounts` in your user settings, for example:
+**Display names.** To give an account a name such as Personal or Work, click the pencil button next to it in the **Claude Accounts** panel, or run **Claude Accounts: Rename Account (Display Name)**. The name shows in the status bar and the panel.
+
+To add more accounts or change folders, edit `claudeAccountSwitcher.accounts` in your user settings, for example:
 
 ```json
 "claudeAccountSwitcher.accounts": [
-  { "name": "Personal", "configDir": "" },
-  { "name": "Work", "configDir": "~/.claude-work" }
+  { "displayName": "Personal", "configDir": "" },
+  { "displayName": "Work", "configDir": "~/.claude-work" }
 ]
 ```
+
+`name` instead of `displayName`, from version 1.1, still works.
 
 Leave `configDir` empty for your main account. Don't set it to `~/.claude`: Claude Code treats an explicit `CLAUDE_CONFIG_DIR` differently from the default (it moves `.claude.json` into that folder), so the extension treats `~/.claude` as "default" and sets no variable.
 
 ## What it changes
 
-- The `claudeCode.environmentVariables` user setting, and only its `CLAUDE_CONFIG_DIR` entry. Other variables in that setting and all other settings are left alone.
+- `CLAUDE_CONFIG_DIR` in each window's extension process and in the terminals opened in that window.
+- The `claudeCode.environmentVariables` user setting, and only its `CLAUDE_CONFIG_DIR` entry: removed when each window has its own account, set when all windows share one. Other variables in that setting and all other settings are left alone.
+- `claudeAccountSwitcher.accounts`, when you rename an account.
 - It creates the account folder if it doesn't exist, and adds `skills/handoff/` and `skills/handoff-continue/` in it.
 - When you click **Write handoff**, it puts `/handoff` on your clipboard.
 
@@ -67,13 +86,14 @@ It never reads, copies, sends or changes passwords, tokens or credential files. 
 
 - **History is per account.** A conversation started under one account isn't listed under another. Use the handoff steps above to carry work across.
 - `SESSION_HANDOFF.md` is a normal file in your project. Add it to `.gitignore` if you don't want to commit it.
-- **The terminal CLI is separate.** `claude` in a terminal uses `~/.claude` unless you set `CLAUDE_CONFIG_DIR` there yourself.
+- **Terminals.** `claude` in a VS Code terminal uses the window's account (terminals opened before a switch keep the old one). Outside VS Code it uses `~/.claude` unless you set `CLAUDE_CONFIG_DIR` yourself.
+- **Two windows, one folder.** Two windows can have the same project open with different accounts. Each account's chats are listed only in the windows that use that account.
 - **Remote Control** (`/remote-control`) shows a session only in the Claude app signed in to that session's account.
 - Use each account under Anthropic's terms. Plans' usage limits assume ordinary individual use: see the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) and [Usage Policy](https://www.anthropic.com/legal/aup).
 
 ## Uninstall
 
-Switch back to Account 1 first, so no `CLAUDE_CONFIG_DIR` is left set, then uninstall from the Extensions view. The account folders and the `/handoff` commands in them stay; delete them yourself if you no longer need them.
+If you turned off `claudeAccountSwitcher.eachWindowOwnAccount`, switch back to Account 1 first, so no `CLAUDE_CONFIG_DIR` is left set in your settings. Then uninstall from the Extensions view and reload open windows. The account folders and the `/handoff` commands in them stay; delete them yourself if you no longer need them.
 
 ## Develop
 

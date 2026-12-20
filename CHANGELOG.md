@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- **A different account in each window.** Each VS Code window now keeps its own Claude account, so two windows can run two accounts at the same time. A window remembers its account; a new window starts with the account picked last. `claude` in that window's terminals uses it too. To share one account across all windows as before, turn off `claudeAccountSwitcher.eachWindowOwnAccount`.
+  - On first start, an account set for all windows (`CLAUDE_CONFIG_DIR` in `claudeCode.environmentVariables`) is taken over as each window's starting account and removed from that setting, because it would override every window. Reload windows that were open during the update.
+  - The extension now starts with each window, before Claude Code, and no longer lists Claude Code as a dependency (a dependency always starts first). Install Claude Code yourself if you haven't; the extension reminds you.
+- **Four accounts** by default: Account 4 uses `~/.claude-account4`.
+- **Display names.** Accounts have a `displayName`, which you can change with the pencil button in the panel or **Rename Account (Display Name)**. The older `name` still works.
+
 ## 1.1.1
 
 - Fix: the status bar could show "Claude: Custom folder" while the main account was in use. This happened when VS Code lost the account list setting, for example after another copy of the extension was uninstalled without reloading the window. The extension now falls back to the three default accounts, and shows "Default (~/.claude)" rather than "Custom folder" when no account folder is set.

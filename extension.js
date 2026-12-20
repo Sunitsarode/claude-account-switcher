@@ -1,7 +1,16 @@
 // Shreem Accounts & Handoff for Claude Code
-// Switches the official Claude Code extension between accounts by setting
-// CLAUDE_CONFIG_DIR in its `claudeCode.environmentVariables` user setting.
-// Each config folder keeps its own login, settings and session history.
+// Switches the official Claude Code extension between accounts by pointing
+// CLAUDE_CONFIG_DIR at the account's folder. Each config folder keeps its own
+// login, settings and session history.
+//
+// Two ways to apply it:
+// - Each window its own account (default): CLAUDE_CONFIG_DIR is set in this
+//   window's extension host process, before Claude Code starts there. Claude
+//   Code starts its CLI with a copy of process.env, so each window (each has
+//   its own extension host) runs its own account. The user setting
+//   `claudeCode.environmentVariables` must then not set CLAUDE_CONFIG_DIR,
+//   because it would win over process.env in every window.
+// - One account for all windows: CLAUDE_CONFIG_DIR in that user setting.
 // Also installs the /handoff and /handoff-continue commands into each account
 // and adds a side bar panel to move work from one account to another.
 // This extension never reads, copies or changes credential files.
@@ -66,6 +75,15 @@ function withAccount(envList, account, home = os.homedir()) {
   return dir ? [...others, { name: VAR, value: dir }] : others;
 }
 
+// The folder a window starts with: its own earlier choice; else an account set
+// for all windows (in 1.1 or in the all-windows mode), which is taken over;
+// else the account last picked in any window; else the default.
+function startDir({ own, last, pinned }, home = os.homedir()) {
+  if (typeof own === 'string') return own;
+  if (pinned) return targetDir({ configDir: pinned }, home);
+  return typeof last === 'string' ? last : '';
+}
+
 function ago(ms, now = Date.now()) {
   const min = Math.floor((now - ms) / 60000);
   if (min < 1) return 'updated just now';
@@ -83,24 +101,37 @@ const cfg = () => vscode.workspace.getConfiguration('claudeAccountSwitcher');
 // read, e.g. VS Code dropped its registration after another copy of this
 // extension was uninstalled without a window reload.
 const DEFAULT_ACCOUNTS = [
-  { name: 'Account 1', configDir: '' },
-  { name: 'Account 2', configDir: '~/.claude-account2' },
-  { name: 'Account 3', configDir: '~/.claude-account3' },
+  { displayName: 'Account 1', configDir: '' },
+  { displayName: 'Account 2', configDir: '~/.claude-account2' },
+  { displayName: 'Account 3', configDir: '~/.claude-account3' },
+  { displayName: 'Account 4', configDir: '~/.claude-account4' },
 ];
 
+// `displayName` is the name shown everywhere; `name` is its older spelling.
+function displayNameOf(a) {
+  const n = a && (typeof a.displayName === 'string' && a.displayName.trim() ? a.displayName : a.name);
+  return typeof n === 'string' ? n.trim() : '';
+}
+
+// The accounts as { name, configDir }, where name is the display name.
 function accountList(setting) {
-  const list = Array.isArray(setting) ? setting.filter((a) => a && a.name) : [];
-  return list.length ? list : DEFAULT_ACCOUNTS;
+  const list = Array.isArray(setting) ? setting.filter((a) => displayNameOf(a)) : [];
+  return (list.length ? list : DEFAULT_ACCOUNTS).map((a) => ({
+    name: displayNameOf(a),
+    configDir: typeof a.configDir === 'string' ? a.configDir : '',
+  }));
 }
 
 function getAccounts() {
   return accountList(cfg().get('accounts'));
 }
 
-// Status bar label: the account's name, or what the folder setting says.
-function accountLabel(account, envList) {
+const sameAccount = (a, b) => !!a && !!b && targetDir(a) === targetDir(b);
+
+// Status bar label: the account's name, or what the folder in use says.
+function accountLabel(account, dir) {
   if (account) return account.name;
-  return currentDir(envList) ? 'Custom folder' : 'Default (~/.claude)';
+  return dir ? 'Custom folder' : 'Default (~/.claude)';
 }
 
 function getUserEnvList() {
@@ -108,7 +139,78 @@ function getUserEnvList() {
   return Array.isArray(info && info.globalValue) ? info.globalValue : [];
 }
 
-const activeAccount = () => findAccount(getAccounts(), getUserEnvList());
+// ---------- which account a window uses ----------
+
+let ctx; // the ExtensionContext, set in activate()
+let changed = () => {}; // refreshes the status bar and panel, set in activate()
+
+const OWN_KEY = 'claudeAccount.dir'; // workspaceState: this window's folder ('' = default)
+const LAST_KEY = 'claudeAccount.lastDir'; // globalState: last folder picked in any window
+
+const perWindow = () => cfg().get('eachWindowOwnAccount', true);
+
+// CLAUDE_CONFIG_DIR set for all windows in the user setting. It wins over the
+// window's own account, even in the per-window mode.
+const pinnedDir = () => currentDir(getUserEnvList());
+
+const LAUNCH_DIR = process.env[VAR]; // as VS Code was started, before this extension changed it
+
+const windowDir = () => (process.env[VAR] ? String(process.env[VAR]).trim() : '');
+
+// The folder Claude Code uses in this window ('' = default ~/.claude).
+function dirInUse() {
+  return perWindow() && !pinnedDir() ? windowDir() : pinnedDir();
+}
+
+function activeAccount() {
+  return findAccount(getAccounts(), [{ name: VAR, value: dirInUse() }]);
+}
+
+// Points this window's Claude Code, and the terminals opened in it, at a folder.
+function setWindowDir(dir) {
+  if (dir) process.env[VAR] = dir;
+  else delete process.env[VAR];
+  const env = ctx.environmentVariableCollection;
+  if (dir) env.replace(VAR, dir);
+  else env.delete(VAR);
+}
+
+// Removes CLAUDE_CONFIG_DIR from the user setting so each window's own value counts.
+function unpin() {
+  if (!pinnedDir()) return Promise.resolve();
+  return vscode.workspace
+    .getConfiguration('claudeCode')
+    .update('environmentVariables', withAccount(getUserEnvList(), { configDir: '' }), vscode.ConfigurationTarget.Global);
+}
+
+// Runs first in activate(), so Claude Code (which starts later in the window)
+// sees this window's folder.
+function startWindowAccount(log, quiet = false) {
+  if (!perWindow()) {
+    // Back to what VS Code was started with: the user setting decides.
+    if (LAUNCH_DIR === undefined) delete process.env[VAR];
+    else process.env[VAR] = LAUNCH_DIR;
+    ctx.environmentVariableCollection.clear();
+    return;
+  }
+  const before = windowDir();
+  const pinned = pinnedDir();
+  const dir = startDir({ own: ctx.workspaceState.get(OWN_KEY), last: ctx.globalState.get(LAST_KEY), pinned });
+  setWindowDir(dir);
+  ctx.workspaceState.update(OWN_KEY, dir);
+  if (pinned) {
+    // Taken over from the all-windows setting: new windows start with it too.
+    ctx.globalState.update(LAST_KEY, targetDir({ configDir: pinned }));
+    unpin().then(undefined, (err) => log.appendLine(`Could not remove ${VAR} from claudeCode.environmentVariables: ${err.message || err}`));
+  }
+  const claude = vscode.extensions.getExtension(CLAUDE_EXT);
+  if (!quiet && claude && claude.isActive && !samePath(before || path.join(os.homedir(), '.claude'), dir || path.join(os.homedir(), '.claude'))) {
+    log.appendLine('Claude Code started before this window\'s account was set.');
+    vscode.window
+      .showWarningMessage('Claude Code started in this window before its account was set. Reload the window so Claude Code uses it.', 'Reload Window')
+      .then((c) => c && vscode.commands.executeCommand('workbench.action.reloadWindow'));
+  }
+}
 
 function describe(account) {
   return targetDir(account) || path.join(os.homedir(), '.claude') + ' (default)';
@@ -200,8 +302,9 @@ async function openHandoff() {
 
 async function switchTo(account, log) {
   const current = activeAccount();
-  if (current === account) {
-    vscode.window.showInformationMessage(`Claude Code already uses ${account.name}.`);
+  const where = perWindow() ? ' in this window' : '';
+  if (sameAccount(current, account)) {
+    vscode.window.showInformationMessage(`Claude Code already uses ${account.name}${where}.`);
     return;
   }
 
@@ -223,22 +326,34 @@ async function switchTo(account, log) {
   const dir = targetDir(account);
   try {
     if (dir) fs.mkdirSync(dir, { recursive: true });
-    await vscode.workspace
-      .getConfiguration('claudeCode')
-      .update('environmentVariables', withAccount(getUserEnvList(), account), vscode.ConfigurationTarget.Global);
+    if (perWindow()) {
+      setWindowDir(dir);
+      await ctx.workspaceState.update(OWN_KEY, dir);
+      await ctx.globalState.update(LAST_KEY, dir);
+      await unpin(); // a folder set for all windows would win over this window's
+    } else {
+      await vscode.workspace
+        .getConfiguration('claudeCode')
+        .update('environmentVariables', withAccount(getUserEnvList(), account), vscode.ConfigurationTarget.Global);
+    }
   } catch (err) {
     vscode.window.showErrorMessage(`Could not switch the Claude account: ${err.message || err}`);
     return;
   }
+  changed();
   installSkills(account, log);
 
   const cont = 'Continue in new chat';
   const reload = 'Reload Window';
   const buttons = handoffStat() ? [cont, reload] : [reload];
   const choice = await vscode.window.showInformationMessage(
-    `Claude Code now uses ${account.name} for new chats. Chats already open keep their account. ` +
-      'Sign in once if this account is new. If the Claude panel still shows the old account, reload the window ' +
-      '(this stops any running Claude chat, including Remote Control).',
+    perWindow()
+      ? `This window now uses ${account.name} for new Claude Code chats and terminals. Other windows keep their own account, and chats already open keep theirs. ` +
+          'Sign in once if this account is new. If the Claude panel still shows the old account, reload this window ' +
+          '(this stops any running Claude chat in it, including Remote Control).'
+      : `Claude Code now uses ${account.name} for new chats in all windows. Chats already open keep their account. ` +
+          'Sign in once if this account is new. If the Claude panel still shows the old account, reload the window ' +
+          '(this stops any running Claude chat, including Remote Control).',
     ...buttons,
   );
   if (choice === cont) continueInNewChat(log);
@@ -253,10 +368,41 @@ async function pickAndSwitch(log) {
   }
   const current = activeAccount();
   const pick = await vscode.window.showQuickPick(
-    accounts.map((a) => ({ label: `${a === current ? '$(check) ' : ''}${a.name}`, description: describe(a), account: a })),
-    { title: 'Switch Claude Code account', placeHolder: 'Choose the account for new Claude Code chats' },
+    accounts.map((a) => ({ label: `${sameAccount(a, current) ? '$(check) ' : ''}${a.name}`, description: describe(a), account: a })),
+    perWindow()
+      ? { title: 'Claude Code account for this window', placeHolder: 'Choose the account for new Claude Code chats in this window' }
+      : { title: 'Switch Claude Code account', placeHolder: 'Choose the account for new Claude Code chats in all windows' },
   );
   if (pick) await switchTo(pick.account, log);
+}
+
+// Changes an account's display name. `arg` is its index, or a panel item.
+async function renameAccount(arg) {
+  const accounts = getAccounts();
+  let i = typeof arg === 'number' ? arg : arg && typeof arg.accountIndex === 'number' ? arg.accountIndex : undefined;
+  if (i === undefined) {
+    const pick = await vscode.window.showQuickPick(
+      accounts.map((a, j) => ({ label: a.name, description: describe(a), index: j })),
+      { title: 'Rename Claude account', placeHolder: 'Choose the account to rename' },
+    );
+    if (!pick) return;
+    i = pick.index;
+  }
+  const account = accounts[i];
+  if (!account) return;
+  const name = await vscode.window.showInputBox({
+    title: `Display name for ${account.name}`,
+    prompt: `Folder: ${describe(account)}`,
+    value: account.name,
+    validateInput: (v) => (!v.trim() ? 'Enter a name.' : accounts.some((a, j) => j !== i && a.name === v.trim()) ? 'Another account has this name.' : undefined),
+  });
+  if (name === undefined || name.trim() === account.name) return;
+  const list = accounts.map((a, j) => ({ displayName: j === i ? name.trim() : a.name, configDir: a.configDir }));
+  try {
+    await cfg().update('accounts', list, vscode.ConfigurationTarget.Global);
+  } catch (err) {
+    vscode.window.showErrorMessage(`Could not rename the account: ${err.message || err}`);
+  }
 }
 
 // ---------- side bar panel ----------
@@ -278,12 +424,19 @@ class Panel {
     }
     if (parent.id === 'accounts') {
       const current = activeAccount();
+      const win = perWindow();
       return getAccounts().map((a, i) => {
+        const on = sameAccount(a, current);
         const it = new vscode.TreeItem(a.name);
-        it.id = `account-${i}-${a.name}`;
-        it.description = a === current ? 'active' : '';
-        it.tooltip = `${a.name}\nFolder: ${describe(a)}${a === current ? '\nUsed by new Claude Code chats' : '\nClick to switch to this account'}`;
-        it.iconPath = new vscode.ThemeIcon(a === current ? 'pass-filled' : 'account');
+        it.id = `account-${i}`;
+        it.accountIndex = i;
+        it.contextValue = 'account';
+        it.description = on ? (win ? 'this window' : 'active') : '';
+        it.tooltip =
+          `${a.name}\nFolder: ${describe(a)}` +
+          (on ? `\nUsed by new Claude Code chats${win ? ' in this window' : ''}` : `\nClick to use this account${win ? ' in this window' : ''}`) +
+          '\nPencil button: change the display name';
+        it.iconPath = new vscode.ThemeIcon(on ? 'pass-filled' : 'account');
         it.command = { command: 'claudeAccountSwitcher.switchTo', title: 'Switch', arguments: [i] };
         return it;
       });
@@ -322,7 +475,19 @@ function action(label, description, icon, command, tooltip) {
 // ---------- activation ----------
 
 function activate(context) {
+  ctx = context;
   const log = vscode.window.createOutputChannel('Shreem Accounts & Handoff for Claude Code');
+  // First, before Claude Code starts in this window.
+  try {
+    startWindowAccount(log);
+  } catch (err) {
+    log.appendLine(`Could not set this window's account: ${err.message || err}`);
+  }
+  if (!vscode.extensions.getExtension(CLAUDE_EXT)) {
+    vscode.window
+      .showWarningMessage('Shreem Accounts & Handoff works with the official Claude Code extension, which is not installed.', 'Show Claude Code')
+      .then((c) => c && vscode.commands.executeCommand('workbench.extensions.search', CLAUDE_EXT));
+  }
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   item.command = 'claudeAccountSwitcher.switch';
   item.name = 'Claude Account';
@@ -345,13 +510,16 @@ function activate(context) {
 
   const refresh = () => {
     const account = activeAccount();
-    item.text = `$(account) Claude: ${accountLabel(account, getUserEnvList())}`;
+    const dir = dirInUse();
+    const scope = perWindow() && !pinnedDir() ? 'this window' : 'all windows';
+    item.text = `$(account) Claude: ${accountLabel(account, dir)}`;
     item.tooltip = account
-      ? `Claude Code account: ${account.name}\nFolder: ${describe(account)}\nClick to switch`
-      : `CLAUDE_CONFIG_DIR is set to a folder not in your account list:\n${currentDir(getUserEnvList())}\nClick to switch`;
+      ? `Claude Code account for ${scope}: ${account.name}\nFolder: ${describe(account)}\nClick to switch`
+      : `Claude Code uses a folder not in your account list (${scope}):\n${dir}\nClick to switch`;
     item.show();
     refreshAll();
   };
+  changed = refresh;
 
   const watcher = vscode.workspace.createFileSystemWatcher(`**/${HANDOFF_FILE}`);
   [watcher.onDidCreate, watcher.onDidChange, watcher.onDidDelete].forEach((ev) => context.subscriptions.push(ev(() => refreshAll())));
@@ -364,6 +532,19 @@ function activate(context) {
     { dispose: () => clearInterval(timer) },
     vscode.window.registerTreeDataProvider('claudeAccounts.panel', panel),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('claudeAccountSwitcher.eachWindowOwnAccount')) {
+        // Turning it on: this window keeps the account it uses now.
+        if (perWindow() && pinnedDir()) ctx.workspaceState.update(OWN_KEY, targetDir({ configDir: pinnedDir() }));
+        startWindowAccount(log, true);
+        vscode.window
+          .showInformationMessage(
+            perWindow()
+              ? 'Each window now keeps its own Claude account. Reload other open windows so they use theirs.'
+              : 'All windows now share one Claude account. Pick it with Switch Account, then reload other open windows.',
+            'Reload Window',
+          )
+          .then((c) => c && vscode.commands.executeCommand('workbench.action.reloadWindow'));
+      }
       if (e.affectsConfiguration('claudeAccountSwitcher') || e.affectsConfiguration('claudeCode.environmentVariables')) refresh();
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => refreshAll()),
@@ -373,6 +554,7 @@ function activate(context) {
       const a = getAccounts()[i];
       if (a) return switchTo(a, log);
     }),
+    vscode.commands.registerCommand('claudeAccountSwitcher.rename', (arg) => renameAccount(arg)),
     vscode.commands.registerCommand('claudeAccountSwitcher.writeHandoff', () => writeHandoff(log)),
     vscode.commands.registerCommand('claudeAccountSwitcher.continue', () => continueInNewChat(log)),
     vscode.commands.registerCommand('claudeAccountSwitcher.openHandoff', () => openHandoff()),
@@ -396,7 +578,7 @@ function activate(context) {
   refresh();
 
   // Show the help page once after installing (and after an update that changes it).
-  const HELP_VERSION = '1.1';
+  const HELP_VERSION = '1.2';
   if (context.globalState.get('helpShown') !== HELP_VERSION) {
     context.globalState.update('helpShown', HELP_VERSION);
     showHelp(helpDeps);
@@ -408,5 +590,5 @@ function deactivate() {}
 module.exports = {
   activate,
   deactivate,
-  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, ago, accountList, accountLabel, DEFAULT_ACCOUNTS },
+  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, startDir, ago, accountList, accountLabel, DEFAULT_ACCOUNTS },
 };

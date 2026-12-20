@@ -1,8 +1,8 @@
 {
   "name": "shreem-claude-accounts-handoff",
   "displayName": "Shreem Accounts & Handoff for Claude Code",
-  "description": "Keep several Claude Code accounts (for example personal and work) signed in, switch between them from the status bar, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
-  "version": "1.1.1",
+  "description": "Keep several Claude Code accounts (for example personal and work) signed in, use a different one in each VS Code window, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
+  "version": "1.2.0",
   "publisher": "shreem",
   "license": "MIT",
   "repository": {
@@ -29,10 +29,7 @@
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onStartupFinished"
-  ],
-  "extensionDependencies": [
-    "anthropic.claude-code"
+    "*"
   ],
   "scripts": {
     "test": "node test/run.js",
@@ -80,6 +77,12 @@
         "command": "claudeAccountSwitcher.switchTo",
         "title": "Switch to Account",
         "category": "Claude Accounts"
+      },
+      {
+        "command": "claudeAccountSwitcher.rename",
+        "title": "Rename Account (Display Name)",
+        "category": "Claude Accounts",
+        "icon": "$(edit)"
       }
     ],
     "configuration": {
@@ -88,37 +91,49 @@
         "claudeAccountSwitcher.accounts": {
           "type": "array",
           "scope": "application",
-          "markdownDescription": "Your Claude accounts. `name` is shown in the status bar. `configDir` is the account's Claude config folder; leave it empty for your main account, which uses the default `~/.claude`. `~` means your user folder.",
+          "markdownDescription": "Your Claude accounts. `displayName` is shown in the status bar and the panel (change it with the pencil button in the panel). `configDir` is the account's Claude config folder; leave it empty for your main account, which uses the default `~/.claude`. `~` means your user folder.",
           "items": {
             "type": "object",
             "properties": {
-              "name": {
+              "displayName": {
                 "type": "string",
-                "description": "Name shown in the status bar, for example Personal or Work."
+                "description": "Name shown in the status bar and the panel, for example Personal or Work."
               },
               "configDir": {
                 "type": "string",
                 "description": "Config folder for this account. Empty means the default ~/.claude."
+              },
+              "name": {
+                "type": "string",
+                "description": "Older name for displayName.",
+                "deprecationMessage": "Use displayName."
               }
-            },
-            "required": [
-              "name"
-            ]
+            }
           },
           "default": [
             {
-              "name": "Account 1",
+              "displayName": "Account 1",
               "configDir": ""
             },
             {
-              "name": "Account 2",
+              "displayName": "Account 2",
               "configDir": "~/.claude-account2"
             },
             {
-              "name": "Account 3",
+              "displayName": "Account 3",
               "configDir": "~/.claude-account3"
+            },
+            {
+              "displayName": "Account 4",
+              "configDir": "~/.claude-account4"
             }
           ]
+        },
+        "claudeAccountSwitcher.eachWindowOwnAccount": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Each VS Code window keeps its own Claude account, so two windows can use two accounts at the same time. A window remembers its account; a new window starts with the account picked last. Also applies to `claude` in that window's terminals. Turn off to use one account in all windows (set through `CLAUDE_CONFIG_DIR` in `claudeCode.environmentVariables`)."
         },
         "claudeAccountSwitcher.installCommands": {
           "type": "boolean",
@@ -178,6 +193,13 @@
         {
           "command": "claudeAccountSwitcher.switchTo",
           "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "claudeAccountSwitcher.rename",
+          "when": "view == claudeAccounts.panel && viewItem == account",
+          "group": "inline"
         }
       ]
     }

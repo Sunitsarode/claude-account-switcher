@@ -82,7 +82,7 @@ function html(webview, { account, file }) {
 <body>
   <h1>Move your work to another Claude account</h1>
   <p class="lead">Accounts don't share chats or memory. Your work passes over in a file, <code>SESSION_HANDOFF.md</code>, in your project.</p>
-  <span class="now">Active account for new chats: <strong>${esc(account || 'Custom folder')}</strong></span>
+  <span class="now">Account for new chats in this window: <strong>${esc(account || 'Custom folder')}</strong></span>
 
   <div class="flow" role="list" aria-label="Workflow">
     <div class="card" role="listitem">
@@ -103,7 +103,7 @@ function html(webview, { account, file }) {
     <div class="card" role="listitem">
       <span class="who">Status bar or panel</span>
       <span class="title"><span class="num">2</span>Switch account</span>
-      <p>Pick the other account. New chats use it; open chats keep theirs. First time only: sign in.</p>
+      <p>Pick the other account for this window. New chats use it; open chats keep theirs. First time only: sign in.</p>
       <button data-step="switch">Switch account</button>
     </div>
     ${arrow}
@@ -117,6 +117,8 @@ function html(webview, { account, file }) {
 
   <h2>Good to know</h2>
   <ul>
+    <li>Each VS Code window keeps its own account, so two windows can use two accounts at the same time. A new window starts with the account you picked last.</li>
+    <li>Change an account's display name with the pencil button next to it in the Claude Accounts panel.</li>
     <li>Write the handoff <strong>before</strong> the limit runs out. Once it has, that account can't write anything.</li>
     <li>You can also type <code>/handoff</code> and <code>/handoff-continue</code> yourself, in VS Code or in the <code>claude</code> terminal.</li>
     <li>If the Claude panel still shows the old account after switching, reload the window. Reloading stops any running Claude chat, including Remote Control.</li>
