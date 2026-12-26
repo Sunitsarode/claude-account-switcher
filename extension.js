@@ -91,6 +91,15 @@ function nameProblem(name, accounts) {
   return accounts.some((a) => a.name === n) ? 'Another account has this name.' : undefined;
 }
 
+// True when `dir` is somewhere below `parent`.
+function isInside(dir, parent) {
+  const rel = path.relative(parent, dir);
+  return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
+// Files that show a folder is already a Claude config folder.
+const CLAUDE_FILES = ['.claude.json', '.credentials.json'];
+
 function folderProblem(folder, accounts, home = os.homedir()) {
   const f = folder.trim();
   if (!f) return 'Enter a folder.';
@@ -98,7 +107,19 @@ function folderProblem(folder, accounts, home = os.homedir()) {
   const dir = realDir({ configDir: f }, home);
   if (samePath(dir, home)) return 'Choose a folder inside your user folder, not the user folder itself.';
   const other = accounts.find((a) => samePath(realDir(a, home), dir));
-  return other ? `${other.name} already uses this folder.` : undefined;
+  if (other) return `${other.name} already uses this folder.`;
+  const near = accounts.find((a) => isInside(dir, realDir(a, home)) || isInside(realDir(a, home), dir));
+  if (near) return `This folder overlaps with the folder of ${near.name}. Choose a separate one.`;
+  // Only a new or empty folder, or one Claude Code already uses: never mix its
+  // files into something else, such as Documents.
+  let files;
+  try {
+    files = fs.readdirSync(dir);
+  } catch (err) {
+    return err.code === 'ENOENT' ? undefined : `This folder can't be used (${err.code || err.message}).`;
+  }
+  if (files.length && !CLAUDE_FILES.some((x) => files.includes(x))) return 'This folder has other files in it. Choose a new or empty folder.';
+  return undefined;
 }
 
 // Name and folder suggested for a new account: the first number whose name and
@@ -430,7 +451,14 @@ async function addAccount(log) {
   });
   if (folder === undefined) return;
   const account = { name: name.trim(), configDir: folder.trim() };
-  const list = [...accounts, account].map((a) => ({ displayName: a.name, configDir: a.configDir }));
+  // Read the list again: another window may have changed it in the meantime.
+  const now = getAccounts();
+  const problem = nameProblem(account.name, now) || folderProblem(account.configDir, now);
+  if (problem) {
+    vscode.window.showErrorMessage(`Could not add the account: ${problem}`);
+    return;
+  }
+  const list = [...now, account].map((a) => ({ displayName: a.name, configDir: a.configDir }));
   try {
     await cfg().update('accounts', list, vscode.ConfigurationTarget.Global);
   } catch (err) {
@@ -465,7 +493,15 @@ async function renameAccount(arg) {
     validateInput: (v) => (!v.trim() ? 'Enter a name.' : accounts.some((a, j) => j !== i && a.name === v.trim()) ? 'Another account has this name.' : undefined),
   });
   if (name === undefined || name.trim() === account.name) return;
-  const list = accounts.map((a, j) => ({ displayName: j === i ? name.trim() : a.name, configDir: a.configDir }));
+  // Read the list again: another window may have changed it in the meantime.
+  const now = getAccounts();
+  const at = now.findIndex((a) => sameAccount(a, account));
+  const problem = at < 0 ? 'It is no longer in the list.' : nameProblem(name, now.filter((a, j) => j !== at));
+  if (problem) {
+    vscode.window.showErrorMessage(`Could not rename the account: ${problem}`);
+    return;
+  }
+  const list = now.map((a, j) => ({ displayName: j === at ? name.trim() : a.name, configDir: a.configDir }));
   try {
     await cfg().update('accounts', list, vscode.ConfigurationTarget.Global);
   } catch (err) {

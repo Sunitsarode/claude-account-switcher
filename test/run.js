@@ -101,6 +101,21 @@ check('a new account needs an unused name and folder', () => {
   for (const f of ['', 'relative/dir', '~', '~/.claude', '~/.claude-account2/']) assert.ok(t.folderProblem(f, accounts, home), f);
   assert.strictEqual(t.folderProblem('~/.claude-work', accounts, home), undefined);
 });
+check('a new account folder must be separate, and new, empty or already used by Claude', () => {
+  const fs = require('fs');
+  const h = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cas-home-'));
+  try {
+    for (const d of ['docs', 'empty', 'claude-old']) fs.mkdirSync(path.join(h, d));
+    fs.writeFileSync(path.join(h, 'docs', 'letter.txt'), '');
+    fs.writeFileSync(path.join(h, 'claude-old', '.claude.json'), '{}');
+    for (const f of ['~/docs', '~/docs/letter.txt', '~/.claude/sub', '~/.claude-account2/sub', path.dirname(h), path.parse(h).root]) {
+      assert.ok(t.folderProblem(f, accounts, h), f);
+    }
+    for (const f of ['~/new', '~/empty', '~/claude-old', '~/.claude-account22']) assert.strictEqual(t.folderProblem(f, accounts, h), undefined, f);
+  } finally {
+    fs.rmSync(h, { recursive: true, force: true });
+  }
+});
 check('every command in package.json is registered', () => {
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'extension.js'), 'utf8');
   for (const c of require('../package.json').contributes.commands) assert.ok(src.includes(`registerCommand('${c.command}'`), c.command);

@@ -61,7 +61,7 @@ You can type `/handoff` and `/handoff-continue` yourself too, in the VS Code pan
 
 **Display names.** To give an account a name such as Personal or Work, click the pencil button next to it in the **Claude Accounts** panel, or run **Claude Accounts: Rename Account (Display Name)**. The name shows in the status bar and the panel.
 
-**Add more accounts.** Click **Add account...** in the **Claude Accounts** panel or in the **Switch Account** list, or run **Claude Accounts: Add Account**. Enter a name, then press Enter to accept the suggested new folder, or type another. There is no limit on the number of accounts. Then switch to it and sign in once.
+**Add more accounts.** Click **Add account...** in the **Claude Accounts** panel or in the **Switch Account** list, or run **Claude Accounts: Add Account**. Enter a name, then press Enter to accept the suggested new folder, or type another (it must be new, empty, or already a Claude config folder). There is no limit on the number of accounts. Then switch to it and sign in once.
 
 To remove an account or change its folder, edit `claudeAccountSwitcher.accounts` in your user settings, for example:
 
