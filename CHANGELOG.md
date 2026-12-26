@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Fix: adding or renaming an account while another window changed the account list could undo the other window's change.
+- Fix: **Add account** no longer accepts unsuitable folders. A new account's folder must be new, empty, or already used by Claude Code, and separate from other accounts' folders.
+
 ## 1.3.0
 
 - **New name: Multiple Claude Switch** (was "Shreem Accounts & Handoff for Claude Code"), with a new logo. The extension ID is the same, so it updates in place and keeps your accounts and settings.

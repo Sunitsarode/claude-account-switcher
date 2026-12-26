@@ -105,7 +105,7 @@ If you turned off `claudeAccountSwitcher.eachWindowOwnAccount`, switch back to A
 npm test           # run the tests
 npm run icon       # redraw images/icon.png
 npm run package    # build the .vsix
-code --install-extension shreem-claude-accounts-handoff-1.3.0.vsix
+code --install-extension shreem-claude-accounts-handoff-1.3.1.vsix
 ```
 
 ## Release a new version
