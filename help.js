@@ -118,6 +118,7 @@ function html(webview, { account, file }) {
   <h2>Good to know</h2>
   <ul>
     <li>Each VS Code window keeps its own account, so two windows can use two accounts at the same time. A new window starts with the account you picked last.</li>
+    <li>Add as many accounts as you need with <strong>Add account...</strong> in the Claude Accounts panel or the Switch Account list.</li>
     <li>Change an account's display name with the pencil button next to it in the Claude Accounts panel.</li>
     <li>Write the handoff <strong>before</strong> the limit runs out. Once it has, that account can't write anything.</li>
     <li>You can also type <code>/handoff</code> and <code>/handoff-continue</code> yourself, in VS Code or in the <code>claude</code> terminal.</li>

@@ -1,4 +1,4 @@
-// Shreem Accounts & Handoff for Claude Code
+// Multiple Claude Switch (by Shreem)
 // Switches the official Claude Code extension between accounts by pointing
 // CLAUDE_CONFIG_DIR at the account's folder. Each config folder keeps its own
 // login, settings and session history.
@@ -82,6 +82,33 @@ function startDir({ own, last, pinned }, home = os.homedir()) {
   if (typeof own === 'string') return own;
   if (pinned) return targetDir({ configDir: pinned }, home);
   return typeof last === 'string' ? last : '';
+}
+
+// Why a name or folder can't be used for a new account, or undefined if it can.
+function nameProblem(name, accounts) {
+  const n = name.trim();
+  if (!n) return 'Enter a name.';
+  return accounts.some((a) => a.name === n) ? 'Another account has this name.' : undefined;
+}
+
+function folderProblem(folder, accounts, home = os.homedir()) {
+  const f = folder.trim();
+  if (!f) return 'Enter a folder.';
+  if (!path.isAbsolute(expandHome(f, home))) return 'Enter a full path, or one that starts with ~/';
+  const dir = realDir({ configDir: f }, home);
+  if (samePath(dir, home)) return 'Choose a folder inside your user folder, not the user folder itself.';
+  const other = accounts.find((a) => samePath(realDir(a, home), dir));
+  return other ? `${other.name} already uses this folder.` : undefined;
+}
+
+// Name and folder suggested for a new account: the first number whose name and
+// folder are both unused. Folders already on disk are skipped too, so a new
+// account doesn't start with an old login.
+function suggestAccount(accounts, home = os.homedir(), exists = fs.existsSync) {
+  for (let i = accounts.length + 1; ; i++) {
+    const s = { name: `Account ${i}`, configDir: `~/.claude-account${i}` };
+    if (!nameProblem(s.name, accounts) && !folderProblem(s.configDir, accounts, home) && !exists(targetDir(s, home))) return s;
+  }
 }
 
 function ago(ms, now = Date.now()) {
@@ -368,12 +395,53 @@ async function pickAndSwitch(log) {
   }
   const current = activeAccount();
   const pick = await vscode.window.showQuickPick(
-    accounts.map((a) => ({ label: `${sameAccount(a, current) ? '$(check) ' : ''}${a.name}`, description: describe(a), account: a })),
+    [
+      ...accounts.map((a) => ({ label: `${sameAccount(a, current) ? '$(check) ' : ''}${a.name}`, description: describe(a), account: a })),
+      { label: '$(add) Add account...', description: 'name and folder for another account', alwaysShow: true },
+    ],
     perWindow()
       ? { title: 'Claude Code account for this window', placeHolder: 'Choose the account for new Claude Code chats in this window' }
       : { title: 'Switch Claude Code account', placeHolder: 'Choose the account for new Claude Code chats in all windows' },
   );
-  if (pick) await switchTo(pick.account, log);
+  if (!pick) return;
+  if (pick.account) await switchTo(pick.account, log);
+  else await addAccount(log);
+}
+
+// Asks for a name and a folder, adds the account to the setting, and offers to
+// switch to it. There is no limit on the number of accounts.
+async function addAccount(log) {
+  const accounts = getAccounts();
+  const suggested = suggestAccount(accounts);
+  const name = await vscode.window.showInputBox({
+    title: 'Add Claude account (1/2): name',
+    prompt: 'Shown in the status bar and the panel, for example Personal or Work.',
+    value: suggested.name,
+    ignoreFocusOut: true,
+    validateInput: (v) => nameProblem(v, accounts),
+  });
+  if (name === undefined) return;
+  const folder = await vscode.window.showInputBox({
+    title: `Add Claude account (2/2): folder for ${name.trim()}`,
+    prompt: "Keeps this account's login, settings and chats. Press Enter to use the suggested new folder.",
+    value: suggested.configDir,
+    ignoreFocusOut: true,
+    validateInput: (v) => folderProblem(v, accounts),
+  });
+  if (folder === undefined) return;
+  const account = { name: name.trim(), configDir: folder.trim() };
+  const list = [...accounts, account].map((a) => ({ displayName: a.name, configDir: a.configDir }));
+  try {
+    await cfg().update('accounts', list, vscode.ConfigurationTarget.Global);
+  } catch (err) {
+    vscode.window.showErrorMessage(`Could not add the account: ${err.message || err}`);
+    return;
+  }
+  const go = await vscode.window.showInformationMessage(
+    `Added ${account.name}. Switch to it and open a new Claude Code chat to sign in.`,
+    'Switch now',
+  );
+  if (go) await switchTo(account, log);
 }
 
 // Changes an account's display name. `arg` is its index, or a panel item.
@@ -425,7 +493,7 @@ class Panel {
     if (parent.id === 'accounts') {
       const current = activeAccount();
       const win = perWindow();
-      return getAccounts().map((a, i) => {
+      const items = getAccounts().map((a, i) => {
         const on = sameAccount(a, current);
         const it = new vscode.TreeItem(a.name);
         it.id = `account-${i}`;
@@ -440,6 +508,7 @@ class Panel {
         it.command = { command: 'claudeAccountSwitcher.switchTo', title: 'Switch', arguments: [i] };
         return it;
       });
+      return [...items, action('Add account...', '', 'add', 'claudeAccountSwitcher.addAccount', 'Add another Claude account: choose its name and folder.')];
     }
     const stat = handoffStat();
     const items = [
@@ -476,7 +545,7 @@ function action(label, description, icon, command, tooltip) {
 
 function activate(context) {
   ctx = context;
-  const log = vscode.window.createOutputChannel('Shreem Accounts & Handoff for Claude Code');
+  const log = vscode.window.createOutputChannel('Multiple Claude Switch');
   // First, before Claude Code starts in this window.
   try {
     startWindowAccount(log);
@@ -485,7 +554,7 @@ function activate(context) {
   }
   if (!vscode.extensions.getExtension(CLAUDE_EXT)) {
     vscode.window
-      .showWarningMessage('Shreem Accounts & Handoff works with the official Claude Code extension, which is not installed.', 'Show Claude Code')
+      .showWarningMessage('Multiple Claude Switch works with the official Claude Code extension, which is not installed.', 'Show Claude Code')
       .then((c) => c && vscode.commands.executeCommand('workbench.extensions.search', CLAUDE_EXT));
   }
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
@@ -555,6 +624,7 @@ function activate(context) {
       if (a) return switchTo(a, log);
     }),
     vscode.commands.registerCommand('claudeAccountSwitcher.rename', (arg) => renameAccount(arg)),
+    vscode.commands.registerCommand('claudeAccountSwitcher.addAccount', () => addAccount(log)),
     vscode.commands.registerCommand('claudeAccountSwitcher.writeHandoff', () => writeHandoff(log)),
     vscode.commands.registerCommand('claudeAccountSwitcher.continue', () => continueInNewChat(log)),
     vscode.commands.registerCommand('claudeAccountSwitcher.openHandoff', () => openHandoff()),
@@ -590,5 +660,5 @@ function deactivate() {}
 module.exports = {
   activate,
   deactivate,
-  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, startDir, ago, accountList, accountLabel, DEFAULT_ACCOUNTS },
+  _test: { expandHome, samePath, targetDir, realDir, currentDir, findAccount, withAccount, startDir, suggestAccount, nameProblem, folderProblem, ago, accountList, accountLabel, DEFAULT_ACCOUNTS },
 };

@@ -1,6 +1,8 @@
-# Shreem Accounts & Handoff for Claude Code
+# Multiple Claude Switch
 
-Keep several Claude Code accounts signed in (four by default), for example personal and work, and switch between them with one click in the VS Code status bar. Each VS Code window can use a different account at the same time. Hand your work from one account to another with the `/handoff` and `/handoff-continue` commands it adds.
+By Shreem. Earlier versions were called "Shreem Accounts & Handoff for Claude Code".
+
+Keep several Claude Code accounts signed in (four by default, and you can add more), for example personal and work, and switch between them with one click in the VS Code status bar. Each VS Code window can use a different account at the same time. Hand your work from one account to another with the `/handoff` and `/handoff-continue` commands it adds.
 
 > **Not affiliated with Anthropic.** This is an independent extension. "Claude" and "Claude Code" are trademarks of Anthropic. It works alongside the official [Claude Code extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), which you need to install too.
 
@@ -59,7 +61,9 @@ You can type `/handoff` and `/handoff-continue` yourself too, in the VS Code pan
 
 **Display names.** To give an account a name such as Personal or Work, click the pencil button next to it in the **Claude Accounts** panel, or run **Claude Accounts: Rename Account (Display Name)**. The name shows in the status bar and the panel.
 
-To add more accounts or change folders, edit `claudeAccountSwitcher.accounts` in your user settings, for example:
+**Add more accounts.** Click **Add account...** in the **Claude Accounts** panel or in the **Switch Account** list, or run **Claude Accounts: Add Account**. Enter a name, then press Enter to accept the suggested new folder, or type another. There is no limit on the number of accounts. Then switch to it and sign in once.
+
+To remove an account or change its folder, edit `claudeAccountSwitcher.accounts` in your user settings, for example:
 
 ```json
 "claudeAccountSwitcher.accounts": [
@@ -76,7 +80,7 @@ Leave `configDir` empty for your main account. Don't set it to `~/.claude`: Clau
 
 - `CLAUDE_CONFIG_DIR` in each window's extension process and in the terminals opened in that window.
 - The `claudeCode.environmentVariables` user setting, and only its `CLAUDE_CONFIG_DIR` entry: removed when each window has its own account, set when all windows share one. Other variables in that setting and all other settings are left alone.
-- `claudeAccountSwitcher.accounts`, when you rename an account.
+- `claudeAccountSwitcher.accounts`, when you add or rename an account.
 - It creates the account folder if it doesn't exist, and adds `skills/handoff/` and `skills/handoff-continue/` in it.
 - When you click **Write handoff**, it puts `/handoff` on your clipboard.
 
@@ -101,7 +105,7 @@ If you turned off `claudeAccountSwitcher.eachWindowOwnAccount`, switch back to A
 npm test           # run the tests
 npm run icon       # redraw images/icon.png
 npm run package    # build the .vsix
-code --install-extension shreem-claude-accounts-handoff-1.1.0.vsix
+code --install-extension shreem-claude-accounts-handoff-1.3.0.vsix
 ```
 
 ## Release a new version

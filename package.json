@@ -1,8 +1,8 @@
 {
   "name": "shreem-claude-accounts-handoff",
-  "displayName": "Shreem Accounts & Handoff for Claude Code",
+  "displayName": "Multiple Claude Switch",
   "description": "Keep several Claude Code accounts (for example personal and work) signed in, use a different one in each VS Code window, and hand work over with /handoff and /handoff-continue. Not affiliated with Anthropic.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "shreem",
   "license": "MIT",
   "repository": {
@@ -25,6 +25,7 @@
     "claude code",
     "account",
     "switch account",
+    "multiple accounts",
     "handoff"
   ],
   "main": "./extension.js",
@@ -79,6 +80,12 @@
         "category": "Claude Accounts"
       },
       {
+        "command": "claudeAccountSwitcher.addAccount",
+        "title": "Add Account",
+        "category": "Claude Accounts",
+        "icon": "$(add)"
+      },
+      {
         "command": "claudeAccountSwitcher.rename",
         "title": "Rename Account (Display Name)",
         "category": "Claude Accounts",
@@ -86,7 +93,7 @@
       }
     ],
     "configuration": {
-      "title": "Shreem Accounts & Handoff for Claude Code",
+      "title": "Multiple Claude Switch",
       "properties": {
         "claudeAccountSwitcher.accounts": {
           "type": "array",

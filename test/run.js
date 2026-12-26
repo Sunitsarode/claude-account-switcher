@@ -87,6 +87,25 @@ check('it does not depend on Claude Code (a dependency would start first, before
   assert.deepStrictEqual(p.activationEvents, ['*']);
 });
 
+const none = () => false;
+check('a new account gets the next free name and folder', () => {
+  assert.deepStrictEqual(t.suggestAccount(accounts, home, none), { name: 'Account 4', configDir: '~/.claude-account4' });
+  const taken = [...accounts, { name: 'Work', configDir: '~/.claude-account5' }];
+  assert.strictEqual(t.suggestAccount(taken, home, none).name, 'Account 6');
+});
+check('a new account does not reuse a folder already on disk', () =>
+  assert.strictEqual(t.suggestAccount(accounts, home, (d) => d.endsWith('account4')).configDir, '~/.claude-account5'));
+check('a new account needs an unused name and folder', () => {
+  assert.ok(t.nameProblem('  ', accounts) && t.nameProblem(' Account 2 ', accounts));
+  assert.strictEqual(t.nameProblem('Work', accounts), undefined);
+  for (const f of ['', 'relative/dir', '~', '~/.claude', '~/.claude-account2/']) assert.ok(t.folderProblem(f, accounts, home), f);
+  assert.strictEqual(t.folderProblem('~/.claude-work', accounts, home), undefined);
+});
+check('every command in package.json is registered', () => {
+  const src = require('fs').readFileSync(path.join(__dirname, '..', 'extension.js'), 'utf8');
+  for (const c of require('../package.json').contributes.commands) assert.ok(src.includes(`registerCommand('${c.command}'`), c.command);
+});
+
 // ---------- skills ----------
 const os = require('os');
 const fsx = require('fs');

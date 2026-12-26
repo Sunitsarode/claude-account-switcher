@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- **New name: Multiple Claude Switch** (was "Shreem Accounts & Handoff for Claude Code"), with a new logo. The extension ID is the same, so it updates in place and keeps your accounts and settings.
+- **Add account.** Add as many accounts as you need from the panel, the Switch Account list, or **Claude Accounts: Add Account**. It asks for a name, suggests an unused folder, and offers to switch to the new account.
+
 ## 1.2.0
 
 - **A different account in each window.** Each VS Code window now keeps its own Claude account, so two windows can run two accounts at the same time. A window remembers its account; a new window starts with the account picked last. `claude` in that window's terminals uses it too. To share one account across all windows as before, turn off `claudeAccountSwitcher.eachWindowOwnAccount`.
